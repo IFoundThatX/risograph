@@ -1,0 +1,89 @@
+#!/bin/sh
+# riso-session — what a login needs, then the shell, supervised.
+#
+# Started once by i3 (exec, not exec_always). It sets up the X session the
+# way a small VM wants it, starts the guest agents i3 would otherwise never
+# run, then runs riso-ink and restarts it if it crashes. It stops when the
+# shell exits cleanly (riso-ctl quit) or the X server is gone, so it can never
+# outlive the session spinning in a loop.
+#
+#   riso-session           full login setup, then the shell
+#   riso-session --shell   only the supervised shell (riso-ctl restart)
+set -u
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+login() {
+    # D-Bus-activated services (notifications, portals) need the display.
+    if riso_have dbus-update-activation-environment; then
+        dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
+            XDG_CURRENT_DESKTOP 2>/dev/null ||
+        dbus-update-activation-environment DISPLAY XAUTHORITY 2>/dev/null || true
+    fi
+    riso_have xsetroot && xsetroot -cursor_name left_ptr
+
+    riso_settings
+    if riso_have xset; then
+        if [ "$IDLE_LOCK" = on ] && riso_have xss-lock; then
+            xset s 600 600; xset +dpms dpms 900 900 900
+            xss-lock -- "$RISO_BIN/riso-lock" >/dev/null 2>&1 </dev/null &
+        else
+            # a VM left alone should not blank to a black, unlocked screen
+            xset s off -dpms
+        fi
+    fi
+
+    "$RISO_BIN/riso-wallpaper" >/dev/null 2>&1 &
+
+    # i3 does not run XDG autostart, so hypervisor guest agents (clipboard,
+    # resize, drag and drop) would never start without this.
+    virt=none
+    riso_have systemd-detect-virt && virt=$(systemd-detect-virt 2>/dev/null || true)
+    case $virt in
+        kvm|qemu)
+            if riso_have spice-vdagent && ! pgrep -x spice-vdagent >/dev/null 2>&1; then
+                spice-vdagent >/dev/null 2>&1 || true
+            fi ;;
+        oracle)
+            if riso_have VBoxClient-all; then VBoxClient-all >/dev/null 2>&1 || true
+            elif riso_have VBoxClient; then
+                for f in --clipboard --draganddrop --seamless --vmsvga; do
+                    VBoxClient "$f" >/dev/null 2>&1 || true
+                done
+            fi ;;
+        vmware)
+            if riso_have vmware-user-suid-wrapper && ! pgrep -f vmtoolsd.*vmusr >/dev/null 2>&1; then
+                vmware-user-suid-wrapper >/dev/null 2>&1 &
+            fi ;;
+    esac
+}
+
+welcome=''
+case ${1:-} in
+    --shell) ;;
+    *) login; welcome=--welcome ;;
+esac
+
+# The X socket tells whether the session still exists, without forking.
+disp=${DISPLAY#*:}; disp=${disp%%.*}
+xsock="/tmp/.X11-unix/X$disp"
+
+fails=0
+while :; do
+    t0=$(date +%s)
+    "$RISO_BIN/riso-ink" $welcome
+    rc=$?
+    welcome=''
+    [ "$rc" -eq 0 ] && break                     # asked to quit, or already running
+    # It also dies when X goes away at logout; give X the moment it takes to
+    # remove its socket, then stop rather than respawn into a dead display.
+    sleep 2
+    [ -S "$xsock" ] || break
+    if [ $(( $(date +%s) - t0 )) -lt 30 ]; then fails=$((fails + 1)); else fails=0; fi
+    if [ "$fails" -ge 4 ]; then
+        riso_err "riso-ink keeps failing (exit $rc); giving up"
+        riso_have notify-send && notify-send -u critical "RISOGRAPH" \
+            "The shell keeps crashing. Run riso-ink in a terminal to see why."
+        break
+    fi
+done

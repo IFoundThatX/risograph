@@ -1,0 +1,50 @@
+/* Risograph Cyber GTK4 (rendered by riso-theme; edit the template).
+ * libadwaita apps take most of their look from their own stylesheet; these
+ * rules reach plain GTK4 applications. */
+
+window, .background { background-color: @SURFACE@; color: @FG@; }
+
+headerbar {
+    background-color: @SURFACE@;
+    background-image: none;
+    color: @FG@;
+    border-bottom: 2px solid @LINE@;
+    box-shadow: none;
+}
+
+button {
+    background-color: @SURFACE@;
+    background-image: none;
+    color: @FG@;
+    border: 2px solid @LINE@;
+    border-radius: 4px;
+    box-shadow: 2px 2px 0 0 @SHADOW@;
+    text-shadow: none;
+}
+
+button:hover { background-color: @HILITE@; color: @ON_HILITE@; box-shadow: 3px 3px 0 0 @SHADOW@; }
+button:active, button:checked { background-color: @HILITE@; color: @ON_HILITE@; box-shadow: none; }
+button.flat { border-color: transparent; box-shadow: none; }
+button.suggested-action { background-color: @ACCENT@; color: @ON_ACCENT@; }
+button.destructive-action { background-color: @ALERT@; color: @ON_ALERT@; }
+
+entry, spinbutton, textview text {
+    background-color: @SURFACE_ALT@;
+    color: @FG@;
+    border: 2px solid @LINE@;
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+selection { background-color: @HILITE@; color: @ON_HILITE@; }
+list row:selected, .view:selected { background-color: @HILITE@; color: @ON_HILITE@; }
+
+popover > contents, popover.menu > contents {
+    background-color: @SURFACE@;
+    color: @FG@;
+    border: 2px solid @LINE@;
+    border-radius: 4px;
+    box-shadow: none;
+}
+
+tooltip { background-color: @FG@; color: @BG@; border-radius: 3px; }

@@ -1,0 +1,28 @@
+#!/bin/sh
+# riso-wallpaper-set <composition|image|path> — choose the wallpaper, apply it.
+#
+#   a composition name (an SVG in themes/_wallpapers): recoloured to the theme
+#   an image in themes/_wallpapers or ~/.local/share/risograph/wallpapers
+#   a path to any PNG/JPG/JPEG/WEBP/SVG: copied to the personal folder first,
+#   where install and rollback never touch it
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+mkdir -p "$PERSONAL" "$RISO_CONF"
+riso_read "$RISO_CONF/wallpaper" current
+arg=${1:-${current:-halftone}}
+
+if   [ -f "$WPDIR/$arg.svg" ]; then marker=$arg
+elif [ -f "$PERSONAL/$arg" ];  then marker=$arg
+elif [ -f "$WPDIR/$arg" ];     then marker=$arg
+elif [ -f "$arg" ]; then
+    marker=${arg##*/}
+    case "$arg" in "$PERSONAL"/*) ;; *) cp -f -- "$arg" "$PERSONAL/$marker" ;; esac
+else
+    riso_die "wallpaper not found: $arg"
+fi
+
+printf '%s\n' "$marker" > "$RISO_CONF/wallpaper"
+"$RISO_BIN/riso-wallpaper" || true
+riso_ok "wallpaper: $marker"

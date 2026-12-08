@@ -1,0 +1,42 @@
+#!/bin/sh
+# riso-wallpaper-menu — pick a wallpaper from a contact sheet of previews.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need rofi
+
+mkdir -p "$PERSONAL"
+list() {
+    for f in "$WPDIR"/*.svg; do [ -f "$f" ] && { f=${f##*/}; printf '%s\n' "${f%.svg}"; }; done
+    for f in "$WPDIR"/*.png "$WPDIR"/*.jpg "$WPDIR"/*.jpeg "$WPDIR"/*.webp \
+             "$PERSONAL"/*.png "$PERSONAL"/*.jpg "$PERSONAL"/*.jpeg "$PERSONAL"/*.webp \
+             "$PERSONAL"/*.svg; do
+        [ -f "$f" ] && printf '%s\n' "${f##*/}"
+    done
+    return 0
+}
+names=$(list)
+[ -n "$names" ] || riso_die "no wallpapers found"
+riso_read "$RISO_CONF/wallpaper" current
+
+row=0; i=0
+old_ifs=$IFS; IFS='
+'
+for n in $names; do [ "$n" = "$current" ] && row=$i; i=$((i + 1)); done
+
+feed() {
+    for n in $names; do
+        thumb=$(riso_preview_cached wallpaper "$n") ||
+            thumb=$("$RISO_BIN/riso-preview" wallpaper "$n" 2>/dev/null) || thumb=''
+        if [ -n "$thumb" ]; then printf '%s\000icon\037%s\n' "$n" "$thumb"
+        else printf '%s\n' "$n"; fi
+    done
+}
+
+choice=$(feed | rofi -no-config -dmenu -i -no-custom -show-icons \
+    -p "WALLPAPER" -selected-row "$row" -theme "$RISO_CONF/rofi-grid.rasi") || exit 0
+IFS=$old_ifs
+[ -n "$choice" ] || exit 0
+
+"$RISO_BIN/riso-wallpaper-set" "$choice" >/dev/null
+riso_notify "WALLPAPER" "$choice" low riso-wallpaper

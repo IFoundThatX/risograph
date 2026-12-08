@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""riso-ink — the Risograph shell (bar, notices, autotile, clipboard history,
+display watch, compositor supervision). The code lives in lib/riso_shell.py so
+Python can cache its bytecode; this file only finds it.
+
+    riso-ink [--welcome]     run the shell (started by riso-session)
+    riso-ink --once PNG      render one bar frame offline, for validation
+    riso-ctl ...             control a running shell
+"""
+import os
+import sys
+
+_here = os.path.dirname(os.path.realpath(__file__))
+for _lib in (os.path.join(_here, "..", "lib"),
+             os.path.expanduser("~/.local/lib/risograph")):
+    if os.path.isfile(os.path.join(_lib, "riso_shell.py")):
+        sys.path.insert(0, os.path.abspath(_lib))
+        break
+
+import riso_shell  # noqa: E402
+
+sys.exit(riso_shell.main(sys.argv[1:]))

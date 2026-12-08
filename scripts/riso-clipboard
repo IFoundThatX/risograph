@@ -1,0 +1,31 @@
+#!/bin/sh
+# riso-clipboard [--plain] — the clipboard menu.
+#
+# With the shell running this is its in-memory history (riso-ctl clip). The
+# plain menu inspects the current CLIPBOARD and PRIMARY selections and works
+# without it.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+if [ "${1:-}" != --plain ] && riso_ctl_call Clipboard >/dev/null 2>&1; then
+    exit 0
+fi
+riso_need rofi
+riso_need xclip
+
+clip=$(xclip -selection clipboard -o 2>/dev/null || true)
+primary=$(xclip -selection primary -o 2>/dev/null || true)
+shorten() { printf '%s' "$1" | tr '\n\t' '  ' | cut -c1-56; }
+
+choice=$(printf '%s\n' \
+    "CLIPBOARD  $(shorten "${clip:-<empty>}")" \
+    "PRIMARY    $(shorten "${primary:-<empty>}")" \
+    "CLEAR" |
+    rofi -no-config -dmenu -i -no-custom -p "CLIP" -theme "$RISO_CONF/rofi.rasi") || exit 0
+
+case "$choice" in
+    CLIPBOARD*) printf '%s' "$clip"    | xclip -selection clipboard ;;
+    PRIMARY*)   printf '%s' "$primary" | xclip -selection clipboard ;;
+    CLEAR)      printf '' | xclip -selection clipboard ;;
+esac

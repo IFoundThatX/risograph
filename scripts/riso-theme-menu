@@ -1,0 +1,34 @@
+#!/bin/sh
+# riso-theme-menu — pick a theme from a contact sheet of palette swatches.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need rofi
+
+names=$(riso_theme_list)
+[ -n "$names" ] || riso_die "no themes found"
+riso_read "$RISO_CONF/theme" current
+current=${current:-riso-dark}
+
+row=0; i=0
+for n in $names; do [ "$n" = "$current" ] && row=$i; i=$((i + 1)); done
+
+feed() {
+    for n in $names; do
+        label=$n
+        [ "$n" = "$current" ] && label="$n  *"
+        # cached swatches cost no process at all; only stale ones render
+        swatch=$(riso_preview_cached theme "$n") ||
+            swatch=$("$RISO_BIN/riso-preview" theme "$n" 2>/dev/null) || swatch=''
+        if [ -n "$swatch" ]; then printf '%s\000icon\037%s\n' "$label" "$swatch"
+        else printf '%s\n' "$label"; fi
+    done
+}
+
+choice=$(feed | rofi -no-config -dmenu -i -no-custom -show-icons \
+    -p "THEME" -selected-row "$row" -theme "$RISO_CONF/rofi-grid.rasi") || exit 0
+[ -n "$choice" ] || exit 0
+choice=${choice%%  \**}
+
+RISO_LIVE=1 "$RISO_BIN/riso-theme" "$choice" >/dev/null
+riso_notify "THEME" "$choice" low riso-theme

@@ -1,0 +1,4 @@
+#!/bin/sh
+# riso-toggle-bar — hide or show the bar (kept for old keybindings).
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+exec "$RISO_DIR/riso-ctl" bar

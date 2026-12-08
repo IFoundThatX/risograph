@@ -1,0 +1,32 @@
+#!/bin/sh
+# riso-screenshot [select|window|full] — capture, copy to clipboard, notify.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need maim
+
+mode=${1:-select}
+dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+mkdir -p "$dir"
+file="$dir/shot-$(date +%Y%m%d-%H%M%S).png"
+
+case "$mode" in
+    full)   maim -u "$file" ;;
+    window)
+        win=''
+        riso_have xdotool && win=$(xdotool getactivewindow 2>/dev/null || true)
+        if [ -n "$win" ]; then maim -u -i "$win" "$file"; else maim -u "$file"; fi ;;
+    select|*)
+        # the selection rectangle in the accent ink, like a focus ring
+        riso_active
+        h=${ACCENT#\#}; r=${h%????}; g=${h#??}; g=${g%??}; b=${h#????}
+        unit() { # 0..255 -> 0..1 with two decimals, no fork
+            _u=$(( $1 * 100 / 255 ))
+            if [ "$_u" -ge 100 ]; then _u=1; elif [ "$_u" -lt 10 ]; then _u="0.0$_u"; else _u="0.$_u"; fi
+        }
+        unit $((0x$r)); cr=$_u; unit $((0x$g)); cg=$_u; unit $((0x$b)); cb=$_u
+        maim -u -s -b 2 -c "$cr,$cg,$cb,0.9" "$file" || exit 0 ;;
+esac
+
+riso_have xclip && xclip -selection clipboard -t image/png -i "$file" 2>/dev/null || true
+riso_notify "SCREENSHOT" "${file#"$HOME"/} (copied)" low riso-shot

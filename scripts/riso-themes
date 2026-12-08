@@ -1,0 +1,7 @@
+#!/bin/sh
+# riso-themes — list available themes (directory names).
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+riso_theme_list

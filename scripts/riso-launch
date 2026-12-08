@@ -1,0 +1,83 @@
+#!/bin/sh
+# riso-launch <role> [args...] — start the best available program for a role.
+#
+#   terminal   kitty (one shared instance), else x-terminal-emulator, xterm
+#   tmux       a terminal attached to the "main" tmux session
+#   browser    $BROWSER, x-www-browser, firefox(-esr), chromium, ...
+#   files      thunar, pcmanfm, caja, nemo, nautilus, dolphin; else a TUI
+#   editor     nvim, vim, nano in a terminal
+#   monitor    btop, htop, top in a terminal
+#   scratch    the drop-down terminal: shown or hidden, started if absent
+#   apps       the application launcher (rofi drun, with a desktop cache)
+#
+# Distros disagree on names (firefox vs firefox-esr, thunar vs caja), so the
+# i3 config asks for a role instead of hard-coding one binary.
+set -u
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+first() { for c in "$@"; do [ -n "$c" ] && riso_have "$c" && { printf '%s' "$c"; return 0; }; done; return 1; }
+
+term() { # [command...]
+    if riso_have kitty; then
+        # One kitty process serves every window: a new terminal costs a
+        # window, not another GPU context and font cache.
+        exec kitty --single-instance --instance-group riso "$@"
+    fi
+    t=$(first x-terminal-emulator alacritty foot xfce4-terminal mate-terminal \
+        qterminal gnome-terminal konsole xterm) || {
+        riso_notify "LAUNCH" "No terminal emulator found." critical; exit 1; }
+    if [ "$#" -gt 0 ]; then exec "$t" -e "$@"; else exec "$t"; fi
+}
+
+missing() { riso_notify "LAUNCH" "No $1 found. Install one, or set it in riso-launch." normal; exit 1; }
+
+role=${1:-terminal}
+[ "$#" -gt 0 ] && shift
+case $role in
+    terminal) term "$@" ;;
+    tmux)
+        riso_have tmux || term
+        term tmux new-session -A -s main ;;
+    browser)
+        b=$(first "${BROWSER:-}" x-www-browser firefox-esr firefox chromium \
+            chromium-browser brave-browser google-chrome librewolf) || missing "web browser"
+        exec "$b" "$@" ;;
+    files)
+        f=$(first thunar pcmanfm caja nemo nautilus dolphin) && exec "$f" "$@"
+        f=$(first yazi ranger nnn lf mc) || missing "file manager"
+        term "$f" "$@" ;;
+    editor)
+        e=$(first nvim vim nano vi) || missing "editor"
+        term "$e" "$@" ;;
+    monitor)
+        m=$(first btop htop top) || missing "process monitor"
+        term "$m" ;;
+    scratch)
+        # i3-msg fails when no window matched: then there is none yet, and the
+        # i3 rule for its instance name floats it into the scratchpad.
+        i3-msg -q '[instance="^riso-scratch$"] scratchpad show' >/dev/null 2>&1 && exit 0
+        if riso_have kitty; then
+            exec kitty --single-instance --instance-group riso --name riso-scratch
+        elif riso_have alacritty; then
+            exec alacritty --class riso-scratch,riso-scratch
+        elif riso_have xterm; then
+            exec xterm -name riso-scratch
+        fi
+        missing "terminal that can be named (kitty, alacritty, xterm)" ;;
+    apps)
+        riso_need rofi
+        # Reuse rofi's desktop-file cache, rebuilding it only when an
+        # application directory changed since it was written.
+        cache="${XDG_CACHE_HOME:-$HOME/.cache}/rofi-drun-desktop.cache"
+        reload=''
+        for d in /usr/share/applications /usr/local/share/applications \
+                 "$DATA/applications" /var/lib/flatpak/exports/share/applications; do
+            [ -d "$d" ] && [ "$d" -nt "$cache" ] && reload=-drun-reload-desktop-cache
+        done
+        [ -f "$cache" ] || reload=-drun-reload-desktop-cache
+        exec rofi -no-config -show drun -matching fuzzy -drun-use-desktop-cache \
+            $reload -theme "$RISO_CONF/rofi.rasi" ;;
+    -h|--help) sed -n '2,14s/^# \{0,1\}//p' "$0" ;;
+    *) riso_die "unknown role: $role (riso-launch --help)" ;;
+esac

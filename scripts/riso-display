@@ -1,0 +1,46 @@
+#!/bin/sh
+# riso-display [WxH | auto] — show or set the primary output's mode.
+#
+# A mode the driver does not list (common for VM virtual displays) is created
+# with cvt first. The shell watches RandR itself, so the bar, the balloons and
+# the wallpaper follow the new size without being told.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need xrandr
+
+query=$(xrandr --current)
+output=$(printf '%s\n' "$query" | awk '/ connected primary/{print $1; exit}')
+[ -n "$output" ] || output=$(printf '%s\n' "$query" | awk '/ connected/{print $1; exit}')
+[ -n "$output" ] || riso_die "no connected output"
+
+if [ "$#" -eq 0 ]; then
+    printf '%s\n' "$query" | awk -v o="$output" '$1 == o {
+        for (i = 3; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+/) { print o, $i; exit } }'
+    exit 0
+fi
+
+mode=$1
+case $mode in
+    auto)
+        xrandr --output "$output" --auto ;;
+    [0-9]*x[0-9]*)
+        if ! printf '%s\n' "$query" | awk -v o="$output" -v m="$mode" '
+                $1 == o { on = 1; next } /^[^ ]/ { on = 0 } on && $1 == m { found = 1 }
+                END { exit !found }'; then
+            riso_need cvt
+            w=${mode%x*}; h=${mode#*x}
+            line=$(cvt "$w" "$h" | sed -n 's/^Modeline //p')
+            [ -n "$line" ] || riso_die "cvt could not compute $mode"
+            name=$(printf '%s' "$line" | awk '{print $1}' | tr -d '"')
+            # shellcheck disable=SC2086
+            xrandr --newmode $(printf '%s' "$line" | tr -d '"') 2>/dev/null || true
+            xrandr --addmode "$output" "$name"
+            mode=$name
+        fi
+        xrandr --output "$output" --mode "$mode" ;;
+    *) riso_die "usage: riso-display [WxH|auto]" ;;
+esac
+
+riso_ok "display: $output $mode"
+riso_notify "DISPLAY" "$output $mode" low riso-display

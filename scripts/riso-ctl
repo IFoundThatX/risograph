@@ -1,0 +1,126 @@
+#!/bin/sh
+# riso-ctl — control the running shell (riso-ink) and its settings.
+#
+#   dismiss | dismiss-all | act      newest balloon: close / close all / run
+#                                    its default action (else close)
+#   restore | history                bring back the last closed notice / pick
+#                                    one from a list
+#   clip | clip-clear                clipboard history (rofi) / forget it
+#   pause | resume                   hold notices (riso-lock uses these)
+#   bar                              show / hide the bar
+#   notice <title> [body] [urgency] [tag]
+#   set <KEY> <value|toggle>         persist a setting; the shell follows it
+#   get <KEY> | settings             read settings
+#   status | reload | quit | restart
+#
+# Settings live in ~/.config/risograph/settings (KEY=value, shell syntax):
+#   MOTION AUTOTILE COMPOSITOR DND CLIPBOARD IDLE_LOCK   on|off
+#   MASTHEAD <text>   CLOCK 24h|12h   SCALE auto|<factor>
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+call() {
+    _out=$(riso_ctl_call "$@" 2>&1 >/dev/null) && return 0
+    case $_out in
+        *ServiceUnknown*|*NameHasNoOwner*|*"was not provided"*|'')
+            riso_err "riso-ink is not running (start it with: riso-ctl restart)" ;;
+        *) riso_err "riso-ink: ${_out#Error }" ;;
+    esac
+    return 1
+}
+
+set_setting() { # <KEY> <value|toggle>
+    key=$1; value=$2
+    case $key in
+        MOTION|AUTOTILE|COMPOSITOR|DND|CLIPBOARD|IDLE_LOCK)
+            case $value in
+                on|off) ;;
+                toggle)
+                    riso_settings
+                    eval "cur=\$$key"
+                    [ "$cur" = on ] && value=off || value=on ;;
+                *) riso_die "$key takes on, off or toggle" ;;
+            esac ;;
+        CLOCK) case $value in 24h|12h) ;; *) riso_die "CLOCK takes 24h or 12h" ;; esac ;;
+        SCALE) case $value in auto|[0-9]*) ;; *) riso_die "SCALE takes auto or a number" ;; esac ;;
+        MASTHEAD) case $value in *[\"\'\$\`\\]*) riso_die "MASTHEAD: no quotes, \$ or backslashes" ;; esac ;;
+        *) riso_die "unknown setting: $key" ;;
+    esac
+    mkdir -p "$RISO_CONF"
+    tmp="$SETTINGS.$$"
+    {
+        if [ -r "$SETTINGS" ]; then
+            while IFS= read -r line || [ -n "$line" ]; do
+                case $line in "$key="*) ;; *) printf '%s\n' "$line" ;; esac
+            done < "$SETTINGS"
+        else
+            printf '# Risograph shell settings (riso-ctl set KEY VALUE).\n'
+        fi
+        case $value in
+            *' '*) printf '%s="%s"\n' "$key" "$value" ;;
+            *)     printf '%s=%s\n' "$key" "$value" ;;
+        esac
+    } > "$tmp" && mv -f "$tmp" "$SETTINGS"
+
+    # The one setting the shell does not own: the X idle timer and xss-lock.
+    if [ "$key" = IDLE_LOCK ] && riso_session; then
+        if [ "$value" = on ] && riso_have xss-lock; then
+            xset s 600 600 2>/dev/null || true
+            xset +dpms dpms 900 900 900 2>/dev/null || true
+            pgrep -x xss-lock >/dev/null 2>&1 ||
+                setsid xss-lock -- "$RISO_BIN/riso-lock" >/dev/null 2>&1 </dev/null &
+        else
+            pkill -x xss-lock 2>/dev/null || true
+            xset s off -dpms 2>/dev/null || true
+        fi
+    fi
+    printf '%s=%s\n' "$key" "$value"
+}
+
+cmd=${1:-status}
+[ "$#" -gt 0 ] && shift
+case $cmd in
+    dismiss)      call Dismiss ;;
+    dismiss-all)  call DismissAll ;;
+    act)          call Act ;;
+    restore)      call Restore ;;
+    history)      call History ;;
+    clip|clipboard)
+        call Clipboard || exec "$RISO_BIN/riso-clipboard" --plain ;;
+    clip-clear)   call ClipClear ;;
+    pause)        call Pause ;;
+    resume)       call Resume ;;
+    bar)          call ToggleBar ;;
+    reload)       call Reload ;;
+    notice)
+        [ "$#" -ge 1 ] || riso_die "usage: riso-ctl notice <title> [body] [low|normal|critical] [tag]"
+        riso_notify "$1" "${2:-}" "${3:-normal}" "${4:-}" ;;
+    status)
+        out=$(riso_ctl_call Status 2>/dev/null) || { printf 'riso-ink not running\n'; exit 1; }
+        printf '%s\n' "$out" | sed 's/^   //' ;;
+    set)
+        [ "$#" -eq 2 ] || riso_die "usage: riso-ctl set <KEY> <value|toggle>"
+        set_setting "$1" "$2" ;;
+    get)
+        [ "$#" -eq 1 ] || riso_die "usage: riso-ctl get <KEY>"
+        case $1 in ''|*[!A-Z_]*) riso_die "not a setting name: $1" ;; esac
+        riso_settings
+        eval "printf '%s\n' \"\${$1:-}\"" ;;
+    settings)
+        riso_settings
+        for k in MOTION AUTOTILE COMPOSITOR DND CLIPBOARD IDLE_LOCK MASTHEAD CLOCK SCALE; do
+            eval "printf '%-11s %s\n' $k \"\$$k\""
+        done ;;
+    quit)         call Quit ;;
+    restart)
+        riso_ctl_call Quit >/dev/null 2>&1 || true
+        i=0
+        while riso_ctl_call Status >/dev/null 2>&1 && [ $i -lt 20 ]; do
+            sleep 0.1; i=$((i + 1))
+        done
+        setsid "$RISO_BIN/riso-session" --shell >/dev/null 2>&1 </dev/null &
+        ;;
+    -h|--help|help) sed -n '2,20s/^# \{0,1\}//p' "$0" ;;
+    *) riso_die "unknown command: $cmd (riso-ctl --help)" ;;
+esac

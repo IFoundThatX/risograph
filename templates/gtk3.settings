@@ -1,0 +1,14 @@
+[Settings]
+gtk-theme-name=Adwaita
+gtk-icon-theme-name=Adwaita
+gtk-font-name=Inter 11
+gtk-application-prefer-dark-theme=@GTK_DARK@
+gtk-cursor-theme-name=Adwaita
+gtk-cursor-theme-size=24
+gtk-menu-images=0
+gtk-button-images=0
+gtk-enable-animations=0
+gtk-xft-antialias=1
+gtk-xft-hinting=1
+gtk-xft-hintstyle=hintslight
+gtk-xft-rgba=none

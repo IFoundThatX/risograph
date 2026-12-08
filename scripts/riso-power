@@ -1,0 +1,21 @@
+#!/bin/sh
+# riso-power — power menu, with confirmation for the destructive entries.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need rofi
+
+menu() { rofi -no-config -dmenu -i -no-custom -p "$1" -theme "$RISO_CONF/rofi.rasi"; }
+confirm() { [ "$(printf 'NO\nYES\n' | menu "$1")" = YES ]; }
+
+choice=$(printf '%s\n' LOCK LOGOUT SUSPEND REBOOT SHUTDOWN "RESTART SHELL" CANCEL | menu POWER) || exit 0
+
+case "$choice" in
+    LOCK)            exec "$RISO_BIN/riso-lock" ;;
+    LOGOUT)          confirm "LOG OUT OF i3?"   && i3-msg exit ;;
+    SUSPEND)         systemctl suspend ;;
+    REBOOT)          confirm "CONFIRM REBOOT"   && systemctl reboot ;;
+    SHUTDOWN)        confirm "CONFIRM SHUTDOWN" && systemctl poweroff ;;
+    "RESTART SHELL") exec "$RISO_BIN/riso-ctl" restart ;;
+    *)               exit 0 ;;
+esac

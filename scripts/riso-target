@@ -1,0 +1,67 @@
+#!/bin/sh
+# riso-target — the machine you are working against.
+#
+#   riso-target 10.10.11.42 [name]   set it (shown on the bar, exported as
+#                                    $RHOST and $TARGET by the prompt)
+#   riso-target clear                forget it
+#   riso-target                      print it, or ask for one in rofi when
+#                                    started from a keybinding
+#   riso-target hosts [domain]       print an /etc/hosts line for it
+#
+# Clicking the bar's target stamp copies the address.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+FILE="$RISO_STATE/target"
+
+valid() { # an address or host name: letters, digits, dots, colons, dashes
+    case $1 in ''|*[!0-9A-Za-z.:_-]*) return 1 ;; esac
+    [ "${#1}" -le 64 ]
+}
+
+save() { # <addr> [name...]
+    addr=$1; shift
+    valid "$addr" || riso_die "not an address: $addr"
+    label=$*
+    case $label in *[!0-9A-Za-z._\ -]*) riso_die "name: letters, digits, dot, dash" ;; esac
+    mkdir -p "$RISO_STATE"
+    printf '%s %s\n' "$addr" "$label" > "$FILE.$$" && mv -f "$FILE.$$" "$FILE"
+    riso_ok "target: $addr${label:+ ($label)}"
+}
+
+current() { riso_read "$FILE" line; printf '%s' "$line"; }
+
+case ${1:-} in
+    clear|none|-)
+        rm -f "$FILE"; riso_ok "target cleared" ;;
+    hosts)
+        line=$(current)
+        [ -n "$line" ] || riso_die "no target set"
+        addr=${line%% *}; name=${line#* }
+        [ "$name" = "$line" ] && name=''
+        [ -n "$name" ] || riso_die "the target has no name (riso-target $addr <name>)"
+        domain=${2:-htb}
+        printf '%s\t%s.%s\n' "$addr" "$(printf '%s' "$name" | tr 'A-Z ' 'a-z-')" "$domain" ;;
+    -h|--help)
+        sed -n '2,13s/^# \{0,1\}//p' "$0" ;;
+    '')
+        line=$(current)
+        if [ -t 0 ] || ! riso_session || ! riso_have rofi; then
+            [ -n "$line" ] && printf '%s\n' "$line" || printf 'no target\n'
+            exit 0
+        fi
+        choice=$(printf '%s\n' ${line:+"$line"} CLEAR |
+            rofi -no-config -dmenu -i -p "TARGET" -mesg "address [name]" \
+                 -theme "$RISO_CONF/rofi.rasi") || exit 0
+        case $choice in
+            '') exit 0 ;;
+            CLEAR) rm -f "$FILE" ;;
+            *)
+                # shellcheck disable=SC2086
+                set -- $choice
+                save "$@" >/dev/null || { riso_notify "TARGET" "not an address: $1" low; exit 1; } ;;
+        esac ;;
+    *)
+        save "$@" ;;
+esac

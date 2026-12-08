@@ -1,0 +1,18 @@
+#!/bin/sh
+# riso-autotile [toggle|status] — dynamic (dwindle) tiling switch.
+#
+# The tiling itself runs inside riso-ink, driven by i3 events: no extra
+# process, no fork per focus change. This only flips the setting.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+case "${1:-toggle}" in
+    status) riso_settings; printf '%s\n' "$AUTOTILE" ;;
+    toggle)
+        state=$("$RISO_BIN/riso-ctl" set AUTOTILE toggle)
+        case $state in *=on) msg='DYNAMIC TILING ON' ;; *) msg='DYNAMIC TILING OFF' ;; esac
+        riso_notify "LAYOUT" "$msg" low riso-layout
+        printf '%s\n' "$msg" ;;
+    on|off) "$RISO_BIN/riso-ctl" set AUTOTILE "$1" ;;
+    *) printf 'usage: riso-autotile [toggle|status|on|off]\n' >&2; exit 2 ;;
+esac

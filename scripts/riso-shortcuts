@@ -1,0 +1,57 @@
+#!/bin/sh
+# riso-shortcuts — keyboard cheat sheet in rofi.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need rofi
+
+cat <<'SHEET' | rofi -no-config -dmenu -i -no-custom -p "KEYS" -theme "$RISO_CONF/rofi.rasi"
+SUPER + RETURN              terminal
+SUPER + ALT + RETURN        terminal in tmux
+SUPER + `                   scratch terminal (show / hide)
+SUPER + SPACE               application launcher
+SUPER + ALT + SPACE         main menu
+SUPER + ESCAPE              system menu
+SUPER + K                   this sheet
+SUPER + TAB                 window switcher
+SUPER + B / F / N / T       browser / files / editor / activity
+SUPER + V                   clipboard history
+SUPER + CTRL + V            current clipboard / primary
+SUPER + ALT + T             set or clear the target
+SUPER + CTRL + O            toggles (DND, tiling, idle, compositor, motion)
+SUPER + CTRL + SPACE        background picker
+SUPER + SHIFT + CTRL + SPC  theme picker
+SUPER + CTRL + C            capture menu
+SUPER + CTRL + L            lock session
+SUPER + SHIFT + SPACE       show / hide the bar
+SUPER + CTRL + I            idle locking on / off
+SUPER + COMMA               close the newest notice
+SUPER + SHIFT + COMMA       close every notice
+SUPER + CTRL + COMMA        do not disturb on / off
+SUPER + ALT + COMMA         open the newest notice
+SUPER + SHIFT + ALT + COMMA bring back the last notice
+SUPER + CTRL + ALT + COMMA  notice history
+SUPER + SHIFT + A           dynamic tiling on / off
+SUPER + U                   jump to the urgent window
+PRINT / SHIFT / CTRL        capture region / window / display
+SUPER + W                   close window
+SUPER + ARROWS / H J K L    focus
+SUPER + SHIFT + ARROWS      move window
+ALT + TAB                   cycle windows
+SUPER + 1..5                workspace
+SUPER + SHIFT + 1..5        move window to workspace
+SUPER + CTRL + LEFT/RIGHT   previous / next workspace
+SUPER + CTRL + TAB          last workspace
+SUPER + SCROLL              previous / next workspace
+SUPER + DRAG                move floating window (right button: resize)
+SUPER + J                   split direction toggle
+SUPER + E                   tabbed / split toggle
+SUPER + S                   stacking layout
+SUPER + A                   focus parent
+SUPER + SHIFT + V           floating toggle
+SUPER + SHIFT + `           send window to the scratchpad
+SHIFT + F11                 full screen
+SUPER + MINUS / EQUAL       resize width (+SHIFT: height)
+SUPER + R                   resize mode
+SUPER + SHIFT + C / R       reload / restart i3
+SHEET

@@ -1,0 +1,9 @@
+[Settings]
+gtk-theme-name=Adwaita
+gtk-icon-theme-name=Adwaita
+gtk-font-name=Inter 11
+gtk-application-prefer-dark-theme=@GTK_DARK@
+gtk-cursor-theme-name=Adwaita
+gtk-cursor-theme-size=24
+gtk-enable-animations=0
+gtk-hint-font-metrics=1

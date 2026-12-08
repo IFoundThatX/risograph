@@ -1,0 +1,130 @@
+/*
+ * Risograph Cyber launcher (rendered by riso-theme; edit the template).
+ * A printed panel: 3px ink rule, 6px corners, a stamped prompt, and the
+ * yellow plate for the selection. picom adds the hard offset shadow.
+ */
+
+* {
+    background-color: transparent;
+    text-color:       @FG@;
+    border-color:     @LINE@;
+    border:           0px;
+    border-radius:    0px;
+    padding:          0px;
+    margin:           0px;
+    spacing:          0px;
+    font:             "JetBrains Mono 11";
+}
+
+window {
+    background-color: @BG@;
+    border:           3px;
+    border-color:     @LINE@;
+    border-radius:    6px;
+    padding:          14px;
+    width:            640px;
+}
+
+mainbox {
+    spacing:          12px;
+    children:         [ inputbar, message, listview ];
+}
+
+/* Search row: card interior inside a 2px rule, with a stamp for the prompt. */
+inputbar {
+    background-color: @SURFACE@;
+    border:           2px;
+    border-radius:    4px;
+    padding:          8px 10px;
+    spacing:          10px;
+    children:         [ prompt, entry, num-filtered-rows ];
+}
+
+prompt {
+    background-color: @ALERT@;
+    text-color:       @ON_ALERT@;
+    border:           2px;
+    border-radius:    3px;
+    padding:          2px 8px;
+    font:             "JetBrains Mono Bold 10";
+    vertical-align:   0.5;
+}
+
+entry {
+    placeholder:       "TYPE TO FILTER";
+    placeholder-color: @FG_DIM@;
+    cursor:            text;
+    vertical-align:    0.5;
+}
+
+num-filtered-rows {
+    text-color:       @FG_DIM@;
+    vertical-align:   0.5;
+}
+
+message {
+    background-color: @SURFACE@;
+    border:           0px 0px 0px 6px;
+    border-color:     @ACCENT@;
+    border-radius:    3px;
+    padding:          6px 10px;
+}
+
+textbox {
+    text-color:       @FG_DIM@;
+}
+
+listview {
+    columns:          1;
+    lines:            9;
+    fixed-height:     true;
+    scrollbar:        false;
+    spacing:          4px;
+    cycle:            true;
+}
+
+element {
+    border:           2px;
+    border-color:     transparent;    /* an invisible rule keeps rows still */
+    border-radius:    3px;
+    padding:          7px 10px;
+    spacing:          8px;
+}
+
+element normal.normal, element alternate.normal {
+    background-color: transparent;
+    text-color:       @FG@;
+}
+
+/* the selection is the yellow plate: ink text inside an ink rule */
+element selected.normal {
+    background-color: @HILITE@;
+    text-color:       @ON_HILITE@;
+    border-color:     @LINE@;
+}
+
+element normal.urgent, element alternate.urgent, element selected.urgent {
+    background-color: @ALERT@;
+    text-color:       @ON_ALERT@;
+}
+
+element normal.active, element alternate.active {
+    text-color:       @ACCENT@;
+}
+
+element selected.active {
+    background-color: @ACCENT@;
+    text-color:       @ON_ACCENT@;
+    border-color:     @LINE@;
+}
+
+element-text {
+    text-color:       inherit;
+    vertical-align:   0.5;
+    highlight:        bold underline;
+}
+
+element-icon {
+    size:             1.1em;
+    vertical-align:   0.5;
+}

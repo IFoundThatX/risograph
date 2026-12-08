@@ -1,0 +1,87 @@
+/* Risograph Cyber GTK3 (rendered by riso-theme; edit the template).
+ * Layered on Adwaita: flat cards, 2px ink rules, hard zero-blur shadows that
+ * drop away when a control is pressed, the yellow plate for selection and the
+ * cyan ring for keyboard focus. */
+
+window, .background { background-color: @SURFACE@; color: @FG@; }
+
+*:focus { outline-color: @ACCENT@; outline-width: 2px; outline-style: solid; }
+
+headerbar, .titlebar {
+    background-color: @SURFACE@;
+    background-image: none;
+    color: @FG@;
+    border-bottom: 2px solid @LINE@;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+button, headerbar button {
+    background-color: @SURFACE@;
+    background-image: none;
+    color: @FG@;
+    border: 2px solid @LINE@;
+    border-radius: 4px;
+    box-shadow: 2px 2px 0 0 @SHADOW@;
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+button:hover { background-color: @HILITE@; color: @ON_HILITE@; box-shadow: 3px 3px 0 0 @SHADOW@; }
+button:active, button:checked, button:checked:hover {
+    background-color: @HILITE@; color: @ON_HILITE@; box-shadow: none;
+}
+button:disabled { color: @FG_DIM@; box-shadow: none; }
+button.suggested-action { background-color: @ACCENT@; color: @ON_ACCENT@; }
+button.destructive-action { background-color: @ALERT@; color: @ON_ALERT@; }
+button.flat, button.image-button.flat { border-color: transparent; box-shadow: none; }
+
+entry, spinbutton, combobox button.combo, textview text {
+    background-color: @SURFACE_ALT@;
+    color: @FG@;
+    border: 2px solid @LINE@;
+    border-radius: 3px;
+    box-shadow: none;
+}
+entry:focus { border-color: @ACCENT@; }
+
+selection, entry selection, textview text selection, *:selected {
+    background-color: @HILITE@; color: @ON_HILITE@;
+}
+treeview.view:selected, list row:selected, .view:selected {
+    background-color: @HILITE@; color: @ON_HILITE@;
+}
+
+menu, .menu, .context-menu, popover, popover.background {
+    background-color: @SURFACE@;
+    color: @FG@;
+    border: 2px solid @LINE@;
+    border-radius: 4px;
+    box-shadow: none;
+}
+menuitem:hover { background-color: @HILITE@; color: @ON_HILITE@; }
+
+tooltip, tooltip.background {
+    background-color: @FG@; color: @BG@;
+    border: 2px solid @LINE@; border-radius: 3px; box-shadow: none;
+}
+tooltip * { color: @BG@; }
+
+progressbar trough { background-color: @SURFACE_ALT@; border: 2px solid @LINE@; border-radius: 3px; }
+progressbar progress { background-color: @ACCENT@; background-image: none; border-radius: 0; }
+
+check, radio {
+    background-color: @SURFACE_ALT@; background-image: none;
+    color: @ON_HILITE@; border: 2px solid @LINE@; box-shadow: none;
+}
+check { border-radius: 3px; }
+check:checked, radio:checked { background-color: @HILITE@; }
+
+scale trough { background-color: @SURFACE_ALT@; border: 2px solid @LINE@; }
+scale highlight { background-color: @ACCENT@; }
+scale slider { background-color: @HILITE@; border: 2px solid @LINE@; }
+
+scrollbar { background-color: transparent; border: 0; }
+scrollbar slider { background-color: @FG_SOFT@; border: 0; border-radius: 0; min-width: 6px; min-height: 6px; }
+
+notebook header tab:checked { background-color: @HILITE@; color: @ON_HILITE@; }

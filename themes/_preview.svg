@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Theme swatch: a miniature desktop, used by the theme picker. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <defs>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="0.7" fill="@FG@"/>
+    </pattern>
+    <clipPath id="field"><circle cx="300" cy="30" r="110"/></clipPath>
+  </defs>
+
+  <rect width="320" height="180" fill="@BG@"/>
+  <rect x="190" y="0" width="130" height="140" fill="url(#dots)" opacity="0.22" clip-path="url(#field)"/>
+
+  <!-- bar: logo tile, workspace stamps, status stamps -->
+  <rect x="0" y="0" width="320" height="20" fill="@SURFACE@"/>
+  <rect x="0" y="19" width="320" height="1.5" fill="@LINE@"/>
+  <rect x="5" y="3.5" width="13" height="13" rx="1.5" fill="@ALERT@" stroke="@LINE@" transform="rotate(-3 11.5 10)"/>
+  <rect x="22" y="7" width="22" height="6" fill="@FG@"/>
+  <rect x="50" y="5" width="14" height="10" rx="1.2" fill="@HILITE@" stroke="@LINE@"/>
+  <rect x="68" y="7" width="8" height="6" fill="@FG_DIM@"/>
+  <rect x="80" y="7" width="8" height="6" fill="@FG_DIM@"/>
+  <rect x="216" y="5" width="44" height="10" rx="1.2" fill="@ACCENT@" stroke="@LINE@"/>
+  <rect x="264" y="5" width="50" height="10" rx="1.2" fill="@SURFACE_ALT@" stroke="@LINE@"/>
+
+  <!-- a tiled window with its hard offset plate -->
+  <rect x="20" y="40" width="160" height="108" fill="@SHADOW@"/>
+  <rect x="16" y="36" width="160" height="108" fill="@SURFACE@" stroke="@ACCENT@" stroke-width="2"/>
+  <rect x="26" y="48" width="86" height="5" fill="@FG@"/>
+  <rect x="26" y="60" width="120" height="4" fill="@FG_DIM@"/>
+  <rect x="26" y="70" width="64" height="4" fill="@C2@"/>
+  <rect x="26" y="80" width="98" height="4" fill="@FG_DIM@"/>
+  <rect x="26" y="90" width="44" height="4" fill="@C1@"/>
+  <rect x="26" y="100" width="110" height="4" fill="@FG_DIM@"/>
+  <rect x="26" y="110" width="72" height="4" fill="@C6@"/>
+  <rect x="26" y="126" width="9" height="9" fill="@ALERT@"/>
+
+  <!-- a notice balloon -->
+  <rect x="200" y="34" width="106" height="40" rx="2" fill="@SHADOW@" transform="translate(2 2)"/>
+  <rect x="200" y="34" width="106" height="40" rx="2" fill="@SURFACE@" stroke="@LINE@" stroke-width="1.5"/>
+  <rect x="200.75" y="34.75" width="3.5" height="38.5" fill="@ACCENT@"/>
+  <rect x="210" y="42" width="56" height="5" fill="@FG@"/>
+  <rect x="210" y="53" width="84" height="3.5" fill="@FG_DIM@"/>
+  <rect x="210" y="61" width="60" height="3.5" fill="@FG_DIM@"/>
+
+  <!-- the inks -->
+  <g stroke="@LINE@" stroke-width="1.5">
+    <rect x="196" y="146" width="26" height="18" rx="1.5" fill="@ALERT@"/>
+    <rect x="226" y="146" width="26" height="18" rx="1.5" fill="@ACCENT@"/>
+    <rect x="256" y="146" width="26" height="18" rx="1.5" fill="@HILITE@"/>
+    <rect x="286" y="146" width="26" height="18" rx="1.5" fill="@EXTRA@"/>
+  </g>
+</svg>

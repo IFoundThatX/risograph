@@ -1,0 +1,63 @@
+#!/bin/sh
+# riso-preview wallpaper <name> | theme <name>
+#
+# Prints the path to a cached 320x180 PNG preview, generating it on demand.
+# Compositions are previewed in the current theme's colours, so their cache
+# key carries the theme; everything is invalidated by timestamps, not wiped.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+kind=${1:-}; name=${2:-}
+[ -n "$kind" ] && [ -n "$name" ] || { printf 'usage: riso-preview wallpaper|theme <name>\n' >&2; exit 2; }
+
+# fresh in the cache: no work at all
+riso_preview_cached "$kind" "$name" && exit 0
+
+CACHE="$RISO_CACHE/previews"
+mkdir -p "$CACHE"
+SCREEN_W=320; SCREEN_H=180; export SCREEN_W SCREEN_H
+
+render_svg() { # <svg template> <png> — roles must be loaded
+    riso_have rsvg-convert || return 1
+    _t="$2.$$.svg"
+    riso_render "$1" "$_t" && rsvg-convert "$_t" -o "$2"
+    _rc=$?
+    rm -f "$_t"
+    return $_rc
+}
+
+case "$kind" in
+    wallpaper)
+        riso_active
+        riso_read "$RISO_CONF/theme" theme
+        theme=${theme:-riso-dark}
+        if   [ -f "$WPDIR/$name.svg" ]; then src="$WPDIR/$name.svg"; out="$CACHE/wp-$name@$theme.png"
+        elif [ -f "$PERSONAL/$name" ];  then src="$PERSONAL/$name";  out="$CACHE/wp-$name.png"
+        elif [ -f "$WPDIR/$name" ];     then src="$WPDIR/$name";     out="$CACHE/wp-$name.png"
+        else exit 1
+        fi
+        case "$src" in
+            *.svg) render_svg "$src" "$out" || exit 1 ;;
+            *)
+                if riso_have magick; then
+                    magick "$src" -thumbnail '320x180^' -gravity center -extent 320x180 "$out"
+                elif riso_have convert; then
+                    convert "$src" -thumbnail '320x180^' -gravity center -extent 320x180 "$out"
+                else
+                    cp -f "$src" "$out"
+                fi ;;
+        esac
+        ;;
+    theme)
+        conf="$THEMEROOT/$name/theme.conf"
+        [ -r "$conf" ] && [ -r "$THEMEROOT/_preview.svg" ] || exit 1
+        out="$CACHE/th-$name.png"
+        (
+            riso_load_theme_roles "$conf" || exit 1
+            render_svg "$THEMEROOT/_preview.svg" "$out"
+        ) || exit 1
+        ;;
+    *) printf 'usage: riso-preview wallpaper|theme <name>\n' >&2; exit 2 ;;
+esac
+printf '%s\n' "$out"

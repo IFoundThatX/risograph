@@ -1,0 +1,10 @@
+#!/bin/sh
+# riso-mode — quick toggle between the Risograph dark and light themes.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+riso_read "$RISO_CONF/theme" current
+[ "${current:-riso-dark}" = riso-dark ] && next=riso-light || next=riso-dark
+
+RISO_LIVE=1 exec "$RISO_BIN/riso-theme" "$next"

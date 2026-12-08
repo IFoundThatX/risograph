@@ -1,0 +1,301 @@
+#!/bin/sh
+# riso-lib — shared helpers for the riso-* tools. Sourced, never executed.
+#
+# Fork budget matters on a small VM: everything here is shell builtins except
+# where a comment says otherwise. Theme derivation and template rendering are
+# one awk process each, however many roles and templates there are.
+
+[ -n "${RISO_LIB_LOADED:-}" ] && return 0
+RISO_LIB_LOADED=1
+
+# ---------- paths ----------
+if [ -z "${RISO_BIN:-}" ]; then
+    _riso_d=${0%/*}
+    [ "$_riso_d" = "$0" ] && _riso_d=.
+    case $_riso_d in
+        /*) RISO_BIN=$_riso_d ;;
+        *)  RISO_BIN=$(CDPATH= cd -- "$_riso_d" && pwd) ;;
+    esac
+    unset _riso_d
+fi
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+RISO_CONF="$CONF/risograph"
+RISO_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/risograph"
+RISO_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/risograph"
+if [ -n "${XDG_RUNTIME_DIR:-}" ]; then RISO_RUN="$XDG_RUNTIME_DIR/risograph"
+else RISO_RUN="/tmp/risograph-${UID:-$(id -u)}"; fi
+TROOT="$RISO_CONF/templates"
+THEMEROOT="$RISO_CONF/themes"
+WPDIR="$THEMEROOT/_wallpapers"
+PERSONAL="$DATA/risograph/wallpapers"
+ACTIVE="$RISO_CONF/active"
+SETTINGS="$RISO_CONF/settings"
+
+# ---------- output ----------
+if [ -t 1 ]; then
+    C_RESET=$(printf '\033[0m')
+    C_RED=$(printf '\033[31m'); C_GREEN=$(printf '\033[32m')
+else
+    C_RESET=''; C_RED=''; C_GREEN=''
+fi
+
+riso_ok()  { printf '%s+%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
+riso_err() { printf '%sx%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
+riso_die() { riso_err "$*"; exit 1; }
+
+# ---------- environment ----------
+riso_have() { command -v "$1" >/dev/null 2>&1; }
+riso_need() { riso_have "$1" || riso_die "required command not found: $1"; }
+riso_session() { [ -n "${DISPLAY:-}" ]; }
+
+riso_read() { # <file> <var> — first line of a file into a variable, no fork
+    _riso_v=''
+    # a last line without a newline still counts; || keeps set -e callers alive
+    { [ -r "$1" ] && IFS= read -r _riso_v < "$1"; } || :
+    eval "$2=\$_riso_v"
+}
+
+# ---------- the shell (riso-ink) ----------
+riso_ctl_call() { # <Method> [dbus-send args...]
+    riso_have dbus-send || return 1
+    _m=$1; shift
+    dbus-send --session --print-reply=literal --reply-timeout=4000 \
+        --dest=org.risograph.Shell /org/risograph/Shell \
+        "org.risograph.Shell.$_m" "$@"
+}
+
+riso_notify() { # <title> <body> [low|normal|critical] [stack-tag]
+    riso_ctl_call Notice string:"$1" string:"$2" string:"${3:-normal}" \
+        string:"${4:-}" >/dev/null 2>&1 && return 0
+    riso_have notify-send || return 0
+    if [ -n "${4:-}" ]; then
+        notify-send -u "${3:-normal}" -a riso -h "string:x-dunst-stack-tag:$4" "$1" "$2"
+    else
+        notify-send -u "${3:-normal}" -a riso "$1" "$2"
+    fi
+}
+
+# ---------- settings ----------
+riso_settings() {
+    MOTION=on; AUTOTILE=on; COMPOSITOR=on; DND=off; CLIPBOARD=on
+    IDLE_LOCK=off; MASTHEAD=IFTX; CLOCK=24h; SCALE=auto
+    # shellcheck disable=SC1090
+    [ -r "$SETTINGS" ] && . "$SETTINGS"
+    return 0
+}
+
+# ---------- theme state ----------
+riso_active() { # the rendered role snapshot, with defaults before the first apply
+    THEME=riso-dark; VARIANT=dark; NAME="Risograph Dark"
+    BG="#16130F"; SURFACE="#26221E"; SURFACE_ALT="#34302C"; LINE="#6A6760"
+    BORDER=$LINE; SHADOW=$LINE; FG="#EBE6DB"; FG_DIM="#A9A49B"
+    ACCENT="#17A8C4"; ALERT="#E8412C"; HILITE="#FFCF3F"; EXTRA="#8D52E0"
+    GREEN="#2EB860"; ON_ACCENT="#16130F"; ON_ALERT="#16130F"
+    ON_HILITE="#16130F"; ON_EXTRA="#FFFFFF"
+    INK="#16130F"; PAPER="#F4EFE3"; CARD="#FBF8F0"; MUTED="#5A544A"
+    RED="#E8412C"; CYAN="#17A8C4"; YELLOW="#FFCF3F"; VIOLET="#8D52E0"
+    # shellcheck disable=SC1090
+    [ -r "$ACTIVE" ] && . "$ACTIVE"
+    return 0
+}
+
+riso_theme_list() {
+    for d in "$THEMEROOT"/*/; do
+        [ -f "$d/theme.conf" ] || continue
+        d=${d%/}; printf '%s\n' "${d##*/}"
+    done
+}
+
+# Every role a template can use. riso_write_active stores them all, so the
+# bar, the prompt and the previews read exactly what the apps were given.
+RISO_ROLES="BG SURFACE SURFACE_ALT LINE BORDER SHADOW FG FG_DIM FG_SOFT
+ACCENT ALERT HILITE EXTRA GREEN BLUE
+ON_ACCENT ON_ALERT ON_HILITE ON_EXTRA
+INK PAPER CARD MUTED RED CYAN YELLOW VIOLET
+C0 C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15
+GTK_DARK NVIM_BG"
+
+# Derive every role from a theme's eight tokens, in one awk process.
+#
+# The mapping follows the site: dark sheets get a slightly raised card, a
+# muted line for borders and hard shadows, and secondary text that still reads
+# (the old FG_DIM was the raw MUTED token, ~2.6:1 on ink); light sheets use
+# ink for lines and shadows. Red, yellow and cyan stamps carry ink text.
+riso_derive() {
+    INK=$INK PAPER=$PAPER CARD=$CARD MUTED=$MUTED RED=$RED CYAN=$CYAN \
+    YELLOW=$YELLOW VIOLET=$VIOLET GREEN=${GREEN:-} VARIANT=$VARIANT \
+    awk 'function hv(c) { return index("0123456789ABCDEF", toupper(c)) - 1 }
+function ch(h, i) { return hv(substr(h, i, 1)) * 16 + hv(substr(h, i + 1, 1)) }
+function split3(h, a) { sub(/^#/, "", h); a[1] = ch(h, 1); a[2] = ch(h, 3); a[3] = ch(h, 5) }
+function mix(x, y, t,    A, B) {
+    split3(x, A); split3(y, B)
+    return sprintf("#%02X%02X%02X", int(A[1] + (B[1] - A[1]) * t + 0.5),
+                   int(A[2] + (B[2] - A[2]) * t + 0.5), int(A[3] + (B[3] - A[3]) * t + 0.5))
+}
+function lum(x,    A) { split3(x, A); return (0.2126 * A[1] + 0.7152 * A[2] + 0.0722 * A[3]) / 255 }
+function rgba(x, a,    A) { split3(x, A); return sprintf("rgba(%d,%d,%d,%s)", A[1], A[2], A[3], a) }
+function out(k, v) { printf "%s=\"%s\"\n", k, v }
+BEGIN {
+    ink = ENVIRON["INK"]; paper = ENVIRON["PAPER"]; card = ENVIRON["CARD"]
+    muted = ENVIRON["MUTED"]; red = ENVIRON["RED"]; cyan = ENVIRON["CYAN"]
+    yellow = ENVIRON["YELLOW"]; violet = ENVIRON["VIOLET"]
+    dark = ENVIRON["VARIANT"] == "dark"
+    green = ENVIRON["GREEN"]
+    if (green == "") green = dark ? "#2EB860" : "#1F8F4E"
+    if (dark) {
+        bg = ink
+        surface = lum(card) < 0.3 ? card : mix(ink, paper, 0.07)
+        alt = mix(surface, paper, 0.07)
+        line = mix(ink, paper, 0.38)
+        fg = mix(paper, ink, 0.04)
+        dim = mix(ink, paper, 0.66)
+        c0 = mix(ink, paper, 0.16); c8 = mix(ink, paper, 0.48)
+        c7 = dim; c15 = fg; c3 = yellow
+    } else {
+        bg = paper; surface = card
+        alt = mix(paper, ink, 0.06)
+        line = ink; fg = ink; dim = muted
+        c0 = ink; c8 = muted
+        c7 = mix(paper, ink, 0.28); c15 = mix(paper, ink, 0.12)
+        c3 = mix(yellow, ink, 0.45)
+    }
+    blue = mix(cyan, violet, 0.5)
+    out("BG", bg); out("SURFACE", surface); out("SURFACE_ALT", alt)
+    out("LINE", line); out("BORDER", line); out("SHADOW", line)
+    out("FG", fg); out("FG_DIM", dim); out("FG_SOFT", rgba(fg, "0.62"))
+    out("ACCENT", cyan); out("ALERT", red); out("HILITE", yellow)
+    out("EXTRA", violet); out("GREEN", green); out("BLUE", blue)
+    out("ON_ACCENT", ink); out("ON_ALERT", ink); out("ON_HILITE", ink)
+    out("ON_EXTRA", "#FFFFFF")
+    split("1 2 4 5 6", idx, " ")
+    base[1] = red; base[2] = green; base[4] = blue; base[5] = violet; base[6] = cyan
+    # Terminal inks. On paper the spot colours are too light to read as text
+    # (cyan on paper is ~2.6:1), so light sheets print them darker.
+    out("C0", c0); out("C8", c8); out("C7", c7); out("C15", c15)
+    out("C3", c3); out("C11", dark ? mix(yellow, paper, 0.25) : mix(yellow, ink, 0.35))
+    for (i = 1; i <= 5; i++) {
+        n = idx[i]
+        out("C" n, dark ? base[n] : mix(base[n], ink, 0.3))
+        out("C" (n + 8), dark ? mix(base[n], paper, 0.25) : mix(base[n], ink, 0.12))
+    }
+    out("GTK_DARK", dark ? "true" : "false"); out("NVIM_BG", dark ? "dark" : "light")
+}'
+}
+
+# Load a theme file and derive every role. Shared by riso-theme and the
+# preview generator, so a theme looks the same in both.
+riso_load_theme_roles() { # <theme.conf>
+    [ -r "$1" ] || return 1
+    NAME=''; VARIANT=dark; WALLPAPER=halftone; GREEN=''
+    PAPER="#F4EFE3"; CARD="#FBF8F0"; INK="#16130F"; MUTED="#5A544A"
+    RED="#E8412C"; CYAN="#17A8C4"; YELLOW="#FFCF3F"; VIOLET="#8D52E0"
+    # shellcheck disable=SC1090
+    . "$1"
+    case "$VARIANT" in dark|light) ;; *) return 1 ;; esac
+    eval "$(riso_derive)"
+}
+
+riso_export_roles() {
+    # shellcheck disable=SC2086
+    export $RISO_ROLES
+}
+
+# Render templates: riso_render <src> <dest> [<src> <dest> ...]
+#
+# One awk pass fills every @ROLE@ placeholder from the (exported) roles and
+# fails loudly, naming the file, if a placeholder has no value. Output goes
+# to temporary files, renamed into place only when every template rendered:
+# a failure changes nothing, and i3 never reloads a half-written config.
+riso_render() {
+    _i=0
+    for _a in "$@"; do
+        _i=$((_i + 1))
+        [ $((_i % 2)) -eq 0 ] && [ ! -d "${_a%/*}" ] && mkdir -p "${_a%/*}"
+    done
+    riso_export_roles
+    if ! awk 'BEGIN {
+    bad = ""
+    for (i = 1; i < ARGC; i += 2) {
+        src = ARGV[i]; dst = ARGV[i + 1] ".riso-new"
+        r = (getline line < src)
+        if (r < 0) { bad = bad " missing:" src; continue }
+        printf "" > dst
+        if (r == 0) { close(src); close(dst); continue }     # empty template
+        do {
+            outl = ""
+            while (match(line, /@[A-Z][A-Z0-9_]*@/)) {
+                name = substr(line, RSTART + 1, RLENGTH - 2)
+                if (name in ENVIRON) val = ENVIRON[name]
+                else { bad = bad " " ARGV[i + 1] ":" name; val = substr(line, RSTART, RLENGTH) }
+                outl = outl substr(line, 1, RSTART - 1) val
+                line = substr(line, RSTART + RLENGTH)
+            }
+            print outl line >> dst
+        } while ((getline line < src) > 0)
+        close(src); close(dst)
+    }
+    if (bad != "") { print "unrendered placeholders:" bad > "/dev/stderr"; exit 1 }
+}' "$@"; then
+        while [ "$#" -ge 2 ]; do rm -f "$2.riso-new"; shift 2; done
+        return 1
+    fi
+    while [ "$#" -ge 2 ]; do mv -f "$2.riso-new" "$2" || return 1; shift 2; done
+}
+
+riso_write_active() { # <theme-dir-name> — roles must be set
+    [ -d "$RISO_CONF" ] || mkdir -p "$RISO_CONF"
+    _tmp="$ACTIVE.$$"
+    # The snapshot is sourced by shells: keep quotes, $ and backquotes out of
+    # the one free-text field.
+    _n=$NAME; _name=''
+    while [ -n "$_n" ]; do
+        _c=${_n%"${_n#?}"}; _n=${_n#?}
+        case $_c in '"'|'$'|'`'|'\') ;; *) _name=$_name$_c ;; esac
+    done
+    {
+        printf 'THEME="%s"\nNAME="%s"\nVARIANT="%s"\n' "$1" "$_name" "$VARIANT"
+        for _v in $RISO_ROLES; do
+            eval "_val=\$$_v"
+            printf '%s="%s"\n' "$_v" "$_val"
+        done
+    } > "$_tmp" && mv -f "$_tmp" "$ACTIVE"
+    printf '%s\n' "$1" > "$RISO_CONF/theme"
+}
+
+# ---------- screen ----------
+riso_screen() { # sets SCREEN_W SCREEN_H (the whole X screen)
+    SCREEN_W=''; SCREEN_H=''
+    # shellcheck disable=SC1090
+    if [ -r "$RISO_RUN/screen" ] && . "$RISO_RUN/screen" 2>/dev/null; then
+        SCREEN_W=${RISO_SCREEN_W:-}; SCREEN_H=${RISO_SCREEN_H:-}
+    fi
+    if [ -z "$SCREEN_W" ] && riso_session && riso_have xrandr; then
+        _geo=$(xrandr --current 2>/dev/null | sed -n 's/.* current \([0-9]*\) x \([0-9]*\),.*/\1 \2/p')
+        SCREEN_W=${_geo% *}; SCREEN_H=${_geo#* }
+    fi
+    case $SCREEN_W in ''|*[!0-9]*) SCREEN_W=1920 ;; esac
+    case $SCREEN_H in ''|*[!0-9]*) SCREEN_H=1080 ;; esac
+    export SCREEN_W SCREEN_H
+}
+
+# ---------- previews ----------
+# A cached preview path when it is still fresh, without forking riso-preview.
+riso_preview_cached() { # <wallpaper|theme> <name> — prints the path or fails
+    _c="$RISO_CACHE/previews"
+    case $1 in
+        theme)
+            _o="$_c/th-$2.png"; _s="$THEMEROOT/$2/theme.conf"
+            [ -f "$_o" ] && [ ! "$_s" -nt "$_o" ] && [ ! "$THEMEROOT/_preview.svg" -nt "$_o" ] || return 1 ;;
+        wallpaper)
+            riso_read "$RISO_CONF/theme" _t
+            if [ -f "$WPDIR/$2.svg" ]; then _o="$_c/wp-$2@${_t:-riso-dark}.png"; _s="$WPDIR/$2.svg"
+            elif [ -f "$PERSONAL/$2" ]; then _o="$_c/wp-$2.png"; _s="$PERSONAL/$2"
+            elif [ -f "$WPDIR/$2" ]; then _o="$_c/wp-$2.png"; _s="$WPDIR/$2"
+            else return 1; fi
+            [ -f "$_o" ] && [ ! "$_s" -nt "$_o" ] || return 1
+            case $_s in *.svg) [ ! "$THEMEROOT/${_t:-riso-dark}/theme.conf" -nt "$_o" ] || return 1 ;; esac ;;
+        *) return 1 ;;
+    esac
+    printf '%s\n' "$_o"
+}

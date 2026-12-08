@@ -1,0 +1,7 @@
+# One process at login. riso-session sets up the X session (cursor, screen
+# blanking, wallpaper, VM guest agents), then runs riso-ink, the whole shell
+# in a single process: bar, notices, dynamic tiling, clipboard history,
+# display watching and the compositor it supervises.
+#
+# exec, not exec_always: riso-ink reconnects by itself across an i3 restart.
+exec --no-startup-id ~/.local/bin/riso-session

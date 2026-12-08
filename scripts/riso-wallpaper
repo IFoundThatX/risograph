@@ -1,0 +1,64 @@
+#!/bin/sh
+# riso-wallpaper — put the chosen sheet on the root window.
+#
+# Compositions render once per theme and screen size, at that exact size, and
+# are cached; a login or a theme switch back costs one feh call, not an SVG
+# render. RISO_LIVE=0 renders without touching the display.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+riso_active
+riso_read "$RISO_CONF/wallpaper" name
+name=${name:-halftone}
+riso_screen
+size="${SCREEN_W}x$SCREEN_H"
+dir="$RISO_CACHE/wallpaper"
+
+if   [ -f "$WPDIR/$name.svg" ]; then src="$WPDIR/$name.svg"; key="$name@$THEME"
+elif [ -f "$PERSONAL/$name" ];  then src="$PERSONAL/$name";  key=$name
+elif [ -f "$WPDIR/$name" ];     then src="$WPDIR/$name";     key=$name
+else src=''; key=''
+fi
+
+out=''
+if [ -n "$src" ]; then
+    out="$dir/$key-$size.png"
+    stale=0
+    [ -f "$out" ] && [ ! "$src" -nt "$out" ] || stale=1
+    case $src in
+        *.svg) [ ! "$THEMEROOT/$THEME/theme.conf" -nt "$out" ] || stale=1 ;;
+    esac
+    if [ "$stale" = 1 ]; then
+        mkdir -p "$dir"
+        rm -f "$dir/$key"-*.png
+        case $src in
+            *.svg)
+                tmp="$out.$$"
+                if riso_have rsvg-convert && riso_render "$src" "$tmp.svg" \
+                   && rsvg-convert "$tmp.svg" -o "$tmp.png"; then
+                    mv -f "$tmp.png" "$out"
+                else
+                    out=''
+                fi
+                rm -f "$tmp.svg" "$tmp.png"
+                ;;
+            *)
+                if riso_have magick; then
+                    magick "$src" -resize "$size^" -gravity center -extent "$size" "$out" || out=$src
+                elif riso_have convert; then
+                    convert "$src" -resize "$size^" -gravity center -extent "$size" "$out" || out=$src
+                else
+                    out=$src            # feh scales it itself
+                fi
+                ;;
+        esac
+    fi
+fi
+
+[ "${RISO_LIVE:-1}" = 1 ] && riso_session || exit 0
+if [ -n "$out" ] && [ -f "$out" ] && riso_have feh; then
+    feh --no-fehbg --bg-fill "$out"
+elif riso_have xsetroot; then
+    xsetroot -solid "$BG"
+fi

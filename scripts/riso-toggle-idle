@@ -1,0 +1,11 @@
+#!/bin/sh
+# riso-toggle-idle — lock after 10 minutes idle, or never. Persists.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_have xss-lock || riso_die "xss-lock is not installed"
+state=$("$RISO_BIN/riso-ctl" set IDLE_LOCK toggle)
+case $state in
+    *=on) riso_notify "IDLE" "locks after 10 minutes" low riso-idle ;;
+    *)    riso_notify "IDLE" "locking disabled" low riso-idle ;;
+esac

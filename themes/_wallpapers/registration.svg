@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="@SCREEN_W@" height="@SCREEN_H@" viewBox="0 0 2560 1440" preserveAspectRatio="xMidYMid slice">
+  <title>Registration sheet</title>
+  <defs>
+    <pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="1" height="1" fill="@FG@" opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="2560" height="1440" fill="@BG@"/>
+  <rect width="2560" height="1440" fill="url(#grain)"/>
+  <line x1="0" y1="118" x2="2560" y2="118" stroke="@BORDER@" stroke-width="1" opacity="0.30"/>
+  <line x1="0" y1="1400" x2="2560" y2="1400" stroke="@BORDER@" stroke-width="1" opacity="0.30"/>
+  <line x1="1280" y1="700" x2="1280" y2="740" stroke="@FG@" stroke-width="1" opacity="0.30"/>
+  <g stroke="@FG@" stroke-width="1.5" fill="none" opacity="0.55">
+    <circle cx="64" cy="64" r="16"/><line x1="64" y1="36" x2="64" y2="92"/><line x1="36" y1="64" x2="92" y2="64"/>
+  </g>
+  <g stroke="@FG@" stroke-width="1.5" fill="none" opacity="0.55">
+    <circle cx="2496" cy="64" r="16"/><line x1="2496" y1="36" x2="2496" y2="92"/><line x1="2468" y1="64" x2="2524" y2="64"/>
+  </g>
+  <g stroke="@FG@" stroke-width="1.5" fill="none" opacity="0.55">
+    <circle cx="64" cy="1376" r="16"/><line x1="64" y1="1348" x2="64" y2="1404"/><line x1="36" y1="1376" x2="92" y2="1376"/>
+  </g>
+  <g stroke="@FG@" stroke-width="1.5" fill="none" opacity="0.55">
+    <circle cx="2496" cy="1376" r="16"/><line x1="2496" y1="1348" x2="2496" y2="1404"/><line x1="2468" y1="1376" x2="2524" y2="1376"/>
+  </g>
+  <circle cx="1280" cy="720" r="220" fill="none" stroke="@EXTRA@" stroke-width="2" opacity="0.50"/>
+</svg>

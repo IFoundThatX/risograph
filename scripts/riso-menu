@@ -1,0 +1,70 @@
+#!/bin/sh
+# riso-menu [page] — one dispatcher for the session's menus.
+#
+#   (none)     the main menu
+#   capture    screenshots
+#   toggles    bar, idle lock, tiling, compositor, quiet mode, motion, history
+#   system     hands off to riso-power
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+riso_need rofi
+pick() { rofi -no-config -dmenu -i -no-custom -p "$1" -theme "$RISO_CONF/rofi.rasi"; }
+
+menu_capture() {
+    case "$(printf 'REGION\nWINDOW\nDISPLAY\n' | pick CAPTURE)" in
+        REGION)  exec "$RISO_BIN/riso-screenshot" select ;;
+        WINDOW)  exec "$RISO_BIN/riso-screenshot" window ;;
+        DISPLAY) exec "$RISO_BIN/riso-screenshot" full ;;
+    esac
+}
+
+menu_toggles() {
+    riso_settings
+    row() { case $2 in on) s=ON ;; off) s=OFF ;; *) s=$2 ;; esac; printf '%-22s %s\n' "$1" "$s"; }
+    choice=$({
+        row "DO NOT DISTURB" "$DND"
+        row "DYNAMIC TILING" "$AUTOTILE"
+        row "IDLE LOCK" "$IDLE_LOCK"
+        row "COMPOSITOR" "$COMPOSITOR"
+        row "MOTION" "$MOTION"
+        row "CLIPBOARD HISTORY" "$CLIPBOARD"
+        printf 'SHOW / HIDE BAR\n'
+    } | pick TOGGLE) || exit 0
+    case $choice in
+        "DO NOT DISTURB"*)    key=DND ;;
+        "DYNAMIC TILING"*)    key=AUTOTILE ;;
+        "IDLE LOCK"*)         key=IDLE_LOCK ;;
+        "COMPOSITOR"*)        key=COMPOSITOR ;;
+        "MOTION"*)            key=MOTION ;;
+        "CLIPBOARD HISTORY"*) key=CLIPBOARD ;;
+        "SHOW / HIDE BAR")    exec "$RISO_BIN/riso-ctl" bar ;;
+        *) exit 0 ;;
+    esac
+    state=$("$RISO_BIN/riso-ctl" set "$key" toggle)
+    riso_notify "SETTINGS" "$state" low riso-settings
+}
+
+menu_main() {
+    case "$(printf 'APPS\nTARGET\nCLIPBOARD\nNOTICES\nCAPTURE\nTHEME\nBACKGROUND\nTOGGLES\nKEYS\nSYSTEM\n' | pick MENU)" in
+        APPS)       exec "$RISO_BIN/riso-launch" apps ;;
+        TARGET)     exec "$RISO_BIN/riso-target" ;;
+        CLIPBOARD)  exec "$RISO_BIN/riso-ctl" clip ;;
+        NOTICES)    exec "$RISO_BIN/riso-ctl" history ;;
+        CAPTURE)    menu_capture ;;
+        THEME)      exec "$RISO_BIN/riso-theme-menu" ;;
+        BACKGROUND) exec "$RISO_BIN/riso-wallpaper-menu" ;;
+        TOGGLES)    menu_toggles ;;
+        KEYS)       exec "$RISO_BIN/riso-shortcuts" ;;
+        SYSTEM)     exec "$RISO_BIN/riso-power" ;;
+    esac
+}
+
+case "${1:-}" in
+    ''|main) menu_main ;;
+    capture) menu_capture ;;
+    toggles) menu_toggles ;;
+    system)  exec "$RISO_BIN/riso-power" ;;
+    *) printf 'riso-menu: unknown page "%s"\n' "$1" >&2; exit 2 ;;
+esac

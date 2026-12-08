@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="@SCREEN_W@" height="@SCREEN_H@" viewBox="0 0 2560 1440" preserveAspectRatio="xMidYMid slice">
+  <title>Bar sheet</title>
+  <defs>
+    <pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="1" height="1" fill="@FG@" opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="2560" height="1440" fill="@BG@"/>
+  <rect width="2560" height="1440" fill="url(#grain)"/>
+  <rect x="0" y="118" width="120" height="1322" fill="@ALERT@" opacity="0.90"/>
+  <rect x="150" y="118" width="16" height="1322" fill="@FG@" opacity="0.20"/>
+  <rect x="2440" y="118" width="120" height="1322" fill="@FG@" opacity="0.90"/>
+  <rect x="2360" y="118" width="16" height="1322" fill="@CYAN@" opacity="0.80"/>
+  <line x1="0" y1="118" x2="2560" y2="118" stroke="@BORDER@" stroke-width="1" opacity="0.35"/>
+  <rect x="1800" y="1180" width="480" height="60" fill="@YELLOW@" opacity="0.85"/>
+  <rect x="1800" y="1258" width="300" height="10" fill="@FG@" opacity="0.35"/>
+  <g stroke="@FG@" stroke-width="1.5" fill="none" opacity="0.45">
+    <circle cx="64" cy="64" r="14"/><line x1="64" y1="40" x2="64" y2="88"/><line x1="40" y1="64" x2="88" y2="64"/>
+  </g>
+</svg>

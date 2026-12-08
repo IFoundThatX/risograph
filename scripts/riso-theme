@@ -1,0 +1,63 @@
+#!/bin/sh
+# riso-theme [theme] — apply a theme: derive the role palette, render every
+# app config in one pass, write the snapshot, set the wallpaper, and reload
+# what is running. With no argument, re-applies the current theme.
+#
+#   RISO_LIVE=0            render only; touch no running program (installer)
+#   RISO_FORCE_WALLPAPER=1 use the theme's own wallpaper, not your pick
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+
+riso_read "$RISO_CONF/theme" previous
+riso_read "$RISO_CONF/wallpaper" chosen
+req=${1:-${previous:-riso-dark}}
+case "$req" in dark) req=riso-dark ;; light) req=riso-light ;; esac
+
+tconf="$THEMEROOT/$req/theme.conf"
+[ -r "$tconf" ] || riso_die "unknown theme: $req (have: $(riso_theme_list | tr '\n' ' '))"
+
+riso_load_theme_roles "$tconf" || riso_die "bad theme file: $tconf"
+NAME=${NAME:-$req}
+
+# Switching themes brings its sheet along; re-applying the same theme (an
+# install, a refresh) keeps whatever wallpaper you picked.
+if [ "$previous" = "$req" ] && [ -n "$chosen" ] && [ "${RISO_FORCE_WALLPAPER:-0}" != 1 ]; then
+    WALLPAPER=$chosen
+fi
+
+riso_render \
+    "$TROOT/i3.config"      "$CONF/i3/config" \
+    "$TROOT/kitty.conf"     "$CONF/kitty/kitty.conf" \
+    "$TROOT/rofi.rasi"      "$RISO_CONF/rofi.rasi" \
+    "$TROOT/rofi-grid.rasi" "$RISO_CONF/rofi-grid.rasi" \
+    "$TROOT/picom.conf"     "$RISO_CONF/picom.conf" \
+    "$TROOT/gtk3.css"       "$CONF/gtk-3.0/gtk.css" \
+    "$TROOT/gtk3.settings"  "$CONF/gtk-3.0/settings.ini" \
+    "$TROOT/gtk4.css"       "$CONF/gtk-4.0/gtk.css" \
+    "$TROOT/gtk4.settings"  "$CONF/gtk-4.0/settings.ini" \
+    "$TROOT/tmux.conf"      "$CONF/tmux/tmux.conf" \
+    "$TROOT/nvim.lua"       "$CONF/nvim/init.lua" \
+    || riso_die "aborting: fix the templates"
+
+riso_write_active "$req"
+
+live=${RISO_LIVE:-1}
+riso_session || live=0
+
+# The wallpaper renders at the screen's own size and is cached per theme.
+RISO_LIVE=$live "$RISO_BIN/riso-wallpaper-set" "$WALLPAPER" >/dev/null || true
+
+if [ "$live" = 1 ]; then
+    # riso-ink notices the snapshot by itself. Everything else is told.
+    riso_have i3-msg && i3-msg reload >/dev/null 2>&1 || true
+    pkill -USR1 -x kitty 2>/dev/null || true      # kitty re-reads its config
+    pkill -USR1 -x picom 2>/dev/null || true      # so does picom
+    if riso_have tmux && [ -n "$(tmux list-sessions 2>/dev/null | head -1)" ]; then
+        tmux source-file "$CONF/tmux/tmux.conf" >/dev/null 2>&1 || true
+    fi
+    # The lock sheet renders now, in the background, so locking never waits.
+    nice -n 10 "$RISO_BIN/riso-lock" --prepare >/dev/null 2>&1 &
+fi
+
+riso_ok "theme: $req  ($NAME, $VARIANT, wallpaper: $WALLPAPER)"

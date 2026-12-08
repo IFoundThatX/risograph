@@ -1,0 +1,137 @@
+# Bindings follow Omarchy's layout so the muscle memory carries across.
+# i3 has no equivalent for Hyprland-only ideas (pseudo-tiling, cursor zoom,
+# per-window opacity), so those are left out rather than faked.
+#
+# SUPER + K prints this sheet.
+
+set $riso ~/.local/bin
+
+# ---- launching (riso-launch picks what is installed) ----
+bindsym $mod+Return exec --no-startup-id $riso/riso-launch terminal
+bindsym $mod+Mod1+Return exec --no-startup-id $riso/riso-launch tmux
+bindsym $mod+b exec --no-startup-id $riso/riso-launch browser
+bindsym $mod+f exec --no-startup-id $riso/riso-launch files
+bindsym $mod+n exec --no-startup-id $riso/riso-launch editor
+bindsym $mod+t exec --no-startup-id $riso/riso-launch monitor
+bindsym $mod+grave exec --no-startup-id $riso/riso-launch scratch
+bindsym $mod+Shift+grave move scratchpad
+
+# ---- menus ----
+bindsym $mod+space exec --no-startup-id $riso/riso-launch apps
+bindsym $mod+Mod1+space exec --no-startup-id $riso/riso-menu
+bindsym $mod+Escape exec --no-startup-id $riso/riso-power
+bindsym $mod+k exec --no-startup-id $riso/riso-shortcuts
+bindsym $mod+Control+space exec --no-startup-id $riso/riso-wallpaper-menu
+bindsym $mod+Shift+Control+space exec --no-startup-id $riso/riso-theme-menu
+bindsym $mod+Control+c exec --no-startup-id $riso/riso-menu capture
+bindsym $mod+Control+o exec --no-startup-id $riso/riso-menu toggles
+bindsym $mod+v exec --no-startup-id $riso/riso-ctl clip
+bindsym $mod+Control+v exec --no-startup-id $riso/riso-clipboard --plain
+bindsym $mod+Mod1+t exec --no-startup-id $riso/riso-target
+bindsym $mod+Tab exec --no-startup-id rofi -no-config -matching fuzzy -theme ~/.config/risograph/rofi.rasi -show window
+
+# ---- session ----
+bindsym $mod+Control+l exec --no-startup-id $riso/riso-lock
+bindsym $mod+Shift+space exec --no-startup-id $riso/riso-ctl bar
+bindsym $mod+Control+i exec --no-startup-id $riso/riso-toggle-idle
+bindsym $mod+Shift+a exec --no-startup-id $riso/riso-autotile toggle
+
+# ---- notices (as Omarchy: dismiss, all, silence, invoke, restore) ----
+bindsym $mod+comma exec --no-startup-id $riso/riso-ctl dismiss
+bindsym $mod+Shift+comma exec --no-startup-id $riso/riso-ctl dismiss-all
+bindsym $mod+Control+comma exec --no-startup-id $riso/riso-ctl set DND toggle
+bindsym $mod+Mod1+comma exec --no-startup-id $riso/riso-ctl act
+bindsym $mod+Shift+Mod1+comma exec --no-startup-id $riso/riso-ctl restore
+bindsym $mod+Control+Mod1+comma exec --no-startup-id $riso/riso-ctl history
+
+# ---- capture ----
+bindsym Print exec --no-startup-id $riso/riso-screenshot select
+bindsym Shift+Print exec --no-startup-id $riso/riso-screenshot window
+bindsym Control+Print exec --no-startup-id $riso/riso-screenshot full
+
+# ---- windows ----
+bindsym $mod+w kill
+bindsym $mod+Shift+q kill
+bindsym $mod+j layout toggle split
+bindsym $mod+e layout toggle tabbed split
+bindsym $mod+s layout stacking
+bindsym $mod+Shift+v floating toggle
+bindsym $mod+a focus parent
+bindsym $mod+u [urgent=latest] focus
+bindsym Shift+F11 fullscreen toggle
+bindsym $mod+semicolon split v
+bindsym $mod+Shift+b split h
+
+# focus: arrows, plus h / l (j and k are taken by layout and the key sheet)
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+bindsym $mod+h focus left
+bindsym $mod+l focus right
+
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+
+bindsym Mod1+Tab focus next
+bindsym Mod1+Shift+Tab focus prev
+
+# resize straight from the keyboard, no submode round trip
+bindsym $mod+minus resize shrink width 100 px or 5 ppt
+bindsym $mod+equal resize grow width 100 px or 5 ppt
+bindsym $mod+Shift+minus resize shrink height 100 px or 5 ppt
+bindsym $mod+Shift+equal resize grow height 100 px or 5 ppt
+
+# ---- workspaces ----
+bindsym $mod+1 workspace $ws1
+bindsym $mod+2 workspace $ws2
+bindsym $mod+3 workspace $ws3
+bindsym $mod+4 workspace $ws4
+bindsym $mod+5 workspace $ws5
+
+bindsym $mod+Shift+1 move container to workspace $ws1
+bindsym $mod+Shift+2 move container to workspace $ws2
+bindsym $mod+Shift+3 move container to workspace $ws3
+bindsym $mod+Shift+4 move container to workspace $ws4
+bindsym $mod+Shift+5 move container to workspace $ws5
+
+bindsym $mod+Control+Right workspace next
+bindsym $mod+Control+Left workspace prev
+bindsym $mod+Control+Tab workspace back_and_forth
+bindsym --whole-window $mod+button4 workspace prev
+bindsym --whole-window $mod+button5 workspace next
+
+# ---- i3 itself ----
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r restart
+bindsym $mod+r mode "RESIZE"
+
+# ---- media ----
+bindsym XF86AudioRaiseVolume exec --no-startup-id $riso/riso-volume up
+bindsym XF86AudioLowerVolume exec --no-startup-id $riso/riso-volume down
+bindsym XF86AudioMute exec --no-startup-id $riso/riso-volume mute
+bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl set +10%
+bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl set 10%-
+bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause
+bindsym XF86AudioNext exec --no-startup-id playerctl next
+bindsym XF86AudioPrev exec --no-startup-id playerctl previous
+
+mode "RESIZE" {
+    bindsym h resize shrink width 10 px or 10 ppt
+    bindsym j resize grow height 10 px or 10 ppt
+    bindsym k resize shrink height 10 px or 10 ppt
+    bindsym l resize grow width 10 px or 10 ppt
+    bindsym Left resize shrink width 10 px or 10 ppt
+    bindsym Down resize grow height 10 px or 10 ppt
+    bindsym Up resize shrink height 10 px or 10 ppt
+    bindsym Right resize grow width 10 px or 10 ppt
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+    bindsym $mod+r mode "default"
+}

@@ -1,0 +1,14 @@
+# Five section-tag workspaces.
+set $ws1 1:TERM
+set $ws2 2:WEB
+set $ws3 3:TOOLS
+set $ws4 4:DOCS
+set $ws5 5:LAB
+
+# (?i): distributions disagree on capitalisation (Firefox, firefox-esr, ...)
+assign [class="(?i)^(firefox|firefox-esr|librewolf|chromium|chromium-browser|google-chrome|brave-browser)$"] $ws2
+assign [class="(?i)^burp"] $ws3
+assign [class="(?i)^wireshark"] $ws3
+assign [class="(?i)^(code|code-oss|vscodium)$"] $ws3
+assign [class="(?i)^zotero$"] $ws4
+assign [class="(?i)^obs$"] $ws5

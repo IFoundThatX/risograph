@@ -1,0 +1,27 @@
+#!/bin/sh
+# riso-volume up|down|mute — adjust audio and show one updating stamp.
+set -eu
+RISO_DIR=${0%/*}; [ "$RISO_DIR" = "$0" ] && RISO_DIR=.
+. "$RISO_DIR/riso-lib"
+riso_need pactl
+
+step=5
+case "${1:-}" in
+    up)   pactl set-sink-mute @DEFAULT_SINK@ 0
+          pactl set-sink-volume @DEFAULT_SINK@ "+${step}%" ;;
+    down) pactl set-sink-volume @DEFAULT_SINK@ "-${step}%" ;;
+    mute) pactl set-sink-mute   @DEFAULT_SINK@ toggle ;;
+    *)    printf 'usage: riso-volume up|down|mute\n' >&2; exit 2 ;;
+esac
+
+vol=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | sed -n 's/^Volume:[^0-9]*[0-9]* \/ *\([0-9]*\)%.*/\1/p')
+mute=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null)
+case $mute in *yes*) title="MUTED" ;; *) title="VOLUME ${vol:-?}%" ;; esac
+
+# One balloon that updates in place (stack tag), with a progress bar.
+if riso_have notify-send; then
+    notify-send -a audio -u low -h string:x-dunst-stack-tag:riso-volume \
+        -h "int:value:${vol:-0}" "$title" ""
+else
+    riso_notify "AUDIO" "$title" low riso-volume
+fi
